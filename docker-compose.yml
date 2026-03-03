@@ -1,0 +1,71 @@
+# ARCHITECTURAL_DECISION: docker-compose para desarrollo local.
+# En producción se usaría ECS/EKS, no docker-compose.
+# Este archivo replica el entorno de producción localmente para debugging.
+
+services:
+  # --- Aplicación principal ---
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"   # API
+      - "9090:9090"   # Prometheus metrics
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - LOG_LEVEL=DEBUG
+      - OTEL_EXPORTER_ENDPOINT=http://otel-collector:4317
+    env_file:
+      - .env
+    depends_on:
+      - otel-collector
+    volumes:
+      # Mount código fuente para hot-reload en desarrollo.
+      # PERFORMANCE_NOTE: En macOS, los volume mounts son lentos.
+      # Usar :cached o :delegated para mejorar rendimiento.
+      - .:/app:cached
+    # Override CMD para desarrollo con reload.
+    command: ["uvicorn", "src.api.endpoints:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  # --- OpenTelemetry Collector ---
+  # ARCHITECTURAL_DECISION: OTEL Collector como sidecar en lugar de exportar
+  # directamente desde la app a Jaeger/Tempo. Razón: el Collector permite
+  # cambiar el backend de tracing sin tocar la app. Hoy Jaeger, mañana Tempo.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    ports:
+      - "4317:4317"   # gRPC OTLP
+      - "4318:4318"   # HTTP OTLP
+      - "13133:13133" # Health check
+    volumes:
+      - ./infra/otel-config.yaml:/etc/otelcol-contrib/config.yaml
+
+  # --- Jaeger (tracing UI) ---
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686" # UI
+      - "14250:14250" # gRPC
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+
+  # --- Prometheus (métricas) ---
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml
+
+  # --- Grafana (dashboards) ---
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  grafana-data:

@@ -1,0 +1,34 @@
+# =============================================================================
+# Dependencias del proyecto AgentPatri
+# =============================================================================
+# ARCHITECTURAL_DECISION: Pinned versions (==) para reproducibilidad.
+# En desarrollo se puede usar >= pero en producción un requirements.lock
+# generado con pip-compile o poetry.lock es mandatorio.
+
+# --- Framework web ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# --- LLM ---
+anthropic==0.42.0
+
+# --- Orquestación de agentes ---
+langgraph==0.2.62
+
+# --- Observabilidad ---
+opentelemetry-api==1.29.0
+opentelemetry-sdk==1.29.0
+opentelemetry-exporter-otlp-proto-grpc==1.29.0
+prometheus-client==0.21.1
+
+# --- AWS (producción) ---
+# aioboto3==13.3.0  # Descomentar para DynamoDB en producción.
+# boto3==1.35.0     # Descomentar si se necesita S3 sync.
+
+# --- Desarrollo ---
+# pytest==8.3.4
+# pytest-asyncio==0.24.0
+# httpx==0.28.1     # Para testing de FastAPI con AsyncClient.
+# ruff==0.8.6       # Linter + formatter.
